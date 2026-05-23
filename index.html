@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <title>TamilQuest | Dynamic Sound Quest</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; text-align: center; background-color: #fdf6e3; color: #333; margin: 0; }
+        header { background: #d32f2f; color: white; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        #game-box { max-width: 600px; margin: 40px auto; padding: 30px; background: white; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        
+        .score-board { font-size: 1.2rem; margin-bottom: 20px; color: #666; }
+        #play-sound-btn { font-size: 1.5rem; padding: 15px 30px; background: #2196f3; color: white; border: none; border-radius: 50px; cursor: pointer; transition: 0.3s; }
+        #play-sound-btn:hover { background: #1976d2; transform: scale(1.05); }
+
+        .vowel-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 30px; }
+        .vowel-btn { font-size: 3rem; padding: 20px; border: 2px solid #eee; border-radius: 15px; background: #fff; cursor: pointer; transition: 0.2s; }
+        .vowel-btn:hover { border-color: #2196f3; background: #e3f2fd; }
+        
+        #message { margin-top: 20px; font-size: 1.3rem; font-weight: bold; min-height: 1.5em; }
+        .hidden { display: none; }
+
+        /* Animation for the card flying out */
+        .slide-out {
+            animation: slideOut 0.5s forwards;
+        }
+
+        /* Animation for the new card bouncing in */
+        .slide-in {
+            animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+
+        @keyframes slideOut {
+            to {
+                transform: translateX(-150%);
+                opacity: 0;
+            }
+        }
+
+        @keyframes bounceIn {
+            from {
+                transform: translateX(150%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>TamilQuest: Sound Forest</h1>
+    <!-- Updated subtitle text -->
+    <p>Listen and find the matching Mei Ezhuthu (Consonant)!</p>
+</header>
+
+<div id="game-box">
+    <div class="score-board">Quest Progress: <span id="current-step">1</span> / <span id="total-steps">18</span></div>
+    
+    <button id="play-sound-btn" onclick="playTargetSound()">🔊 Listen to the Magic Sound</button>
+
+    <div class="vowel-grid" id="vowel-grid">
+        <!-- Buttons will be generated here by JavaScript -->
+    </div>
+
+    <div id="message">Click the button to hear the sound!</div>
+    
+    <div id="completion-screen" class="hidden">
+        <h2 style="color: #2e7d32;">Vetri! (Success!)</h2>
+        <p>You've mastered all the consonants of the forest!</p>
+        <button onclick="resetGame()" style="padding: 10px 20px;">Play Again</button>
+    </div>
+</div>
+
+<script>
+    // 1. UPDATED DATA: 18 Mei Ezhuthukal letters and standardized audio file naming patterns
+    const questData = [
+        { letter: 'க்', sound: 'mei_ik.mp3' },
+        { letter: 'ங்', sound: 'mei_ing.mp3' },
+        { letter: 'ச்', sound: 'mei_itch.mp3' },
+        { letter: 'ஞ்', sound: 'mei_inje.mp3' },
+        { letter: 'ட்', sound: 'mei_it.mp3' },
+        { letter: 'ண்', sound: 'mei_inn.mp3' },
+        { letter: 'த்', sound: 'mei_ith.mp3' },
+        { letter: 'ந்', sound: 'mei_indh.mp3' },
+        { letter: 'ப்', sound: 'mei_ip.mp3' },
+        { letter: 'ம்', sound: 'mei_im.mp3' },
+        { letter: 'ய்', sound: 'mei_ee.mp3' },
+        { letter: 'ர்', sound: 'mei_ir.mp3' },
+        { letter: 'ல்', sound: 'mei_il.mp3' },
+        { letter: 'வ்', sound: 'mei_ive.mp3' },
+        { letter: 'ழ்', sound: 'mei_izh.mp3' },
+        { letter: 'ள்', sound: 'mei_ill.mp3' },
+        { letter: 'ற்', sound: 'mei_irr.mp3' },
+        { letter: 'ன்', sound: 'mei_in.mp3' }
+    ];
+
+    // Automatically maps game rounds to the full length of the dataset (18)
+    const MAX_ROUNDS = questData.length; 
+    let currentQuestIndex = 0;
+    let randomizedQuests = [];
+
+    function shuffleArray(array) {
+        return array.sort(() => Math.random() - 0.5);
+    }
+
+    function initQuest() {
+        if (currentQuestIndex >= MAX_ROUNDS) {
+            const gamewin = new Audio('gamewin_sound.mp3');
+            gamewin.volume = 0.3;
+            gamewin.play().catch(() => {});
+            showCompletion();
+            return;
+        }
+
+        document.getElementById('total-steps').innerText = MAX_ROUNDS;
+        document.getElementById('current-step').innerText = currentQuestIndex + 1;
+        document.getElementById('message').innerText = "Listen closely...";
+        document.getElementById('message').style.color = "#333";
+        
+        const grid = document.getElementById('vowel-grid');
+        grid.innerHTML = ''; 
+
+        const currentCorrect = randomizedQuests[currentQuestIndex];
+
+        // Create a pool of 3 interactive choices (1 right answer + 2 wrong distractors)
+        let distractors = questData.filter(item => item.letter !== currentCorrect.letter);
+        shuffleArray(distractors);
+        
+        let choices = [currentCorrect, distractors[0], distractors[1]];
+        shuffleArray(choices); 
+
+        choices.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'vowel-btn';
+            btn.innerText = item.letter;
+            btn.onclick = () => checkAnswer(item.letter);
+            grid.appendChild(btn);
+        });
+    }
+
+    function playTargetSound() {
+        const audioFile = randomizedQuests[currentQuestIndex].sound;
+        const audio = new Audio(audioFile);
+        audio.volume = 1.0;
+        audio.play().catch(e => {
+            console.log("Audio file missing: " + audioFile);
+            alert("Make sure you have '" + audioFile + "' in your folder!");
+        });
+    }
+
+    function checkAnswer(selectedLetter) {
+        const correctAnswer = randomizedQuests[currentQuestIndex].letter;
+        const messageEl = document.getElementById('message');
+        const gameBox = document.getElementById('game-box');
+
+        if (selectedLetter === correctAnswer) {
+            messageEl.innerText = "Vetri! (Success!) ✨";
+            messageEl.style.color = "#2e7d32";
+            
+            const successAudio = new Audio('success_sound.mp3');
+            successAudio.volume = 0.1;
+            successAudio.play().catch(() => {});
+
+            setTimeout(() => {
+                gameBox.classList.add('slide-out');
+
+                setTimeout(() => {
+                    currentQuestIndex++;
+                    gameBox.classList.remove('slide-out');
+                    gameBox.classList.add('slide-in');
+                    
+                    initQuest();
+
+                    setTimeout(() => {
+                        gameBox.classList.remove('slide-in');
+                    }, 600);
+
+                }, 500); 
+            }, 800);
+
+        } else {
+            const audio = new Audio('wrong_sound.mp3');
+            audio.volume = 0.1;
+            audio.play().catch(() => {});
+            
+            messageEl.innerText = "Oops! Try again.";
+            messageEl.style.color = "#d32f2f";
+            
+            gameBox.style.animation = "shake 0.3s ease-in-out";
+            setTimeout(() => gameBox.style.animation = "", 300);
+        }
+    }
+
+    function showCompletion() {
+        document.getElementById('vowel-grid').classList.add('hidden');
+        document.getElementById('play-sound-btn').classList.add('hidden');
+        document.getElementById('message').classList.add('hidden');
+        document.getElementById('completion-screen').classList.remove('hidden');
+    }
+
+    function resetGame() {
+        currentQuestIndex = 0;
+        randomizedQuests = shuffleArray([...questData]).slice(0, MAX_ROUNDS);
+        
+        document.getElementById('vowel-grid').classList.remove('hidden');
+        document.getElementById('play-sound-btn').classList.remove('hidden');
+        document.getElementById('message').classList.remove('hidden');
+        document.getElementById('completion-screen').classList.add('hidden');
+        initQuest();
+    }
+
+    randomizedQuests = shuffleArray([...questData]).slice(0, MAX_ROUNDS);
+    initQuest();
+</script>
+
+</body>
+</html>
